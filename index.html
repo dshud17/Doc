@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0a0a0a"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="DocFlow"/>
+<title>DocFlow Studio</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icons/icon-192.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet"/>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+<style>
+/* ===== RESET & ROOT ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface2: #1c1c1c;
+  --border: #252525;
+  --accent: #e8ff47;
+  --accent2: #ff6b35;
+  --accent3: #4ecdc4;
+  --text: #f0f0f0;
+  --muted: #555;
+  --muted2: #888;
+  --r: 14px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%; height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== LAYOUT ===== */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+/* ===== TOPBAR ===== */
+.topbar {
+  flex-shrink: 0;
+  height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 12px;
+  position: relative;
+  z-index: 20;
+}
+
+.topbar-logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 17px;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+  flex: 1;
+}
+
+.topbar-title {
+  font-size: 11px;
+  color: var(--muted2);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+.settings-btn {
+  width: 36px; height: 36px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted2);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ===== CONTENT AREA ===== */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.content::-webkit-scrollbar { display: none; }
+
+/* ===== PANELS ===== */
+.panel { display: none; padding: 20px 16px; padding-bottom: calc(80px + var(--safe-bottom)); }
+.panel.active { display: block; }
+
+/* ===== BOTTOM NAV ===== */
+.bottomnav {
+  flex-shrink: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  padding-bottom: var(--safe-bottom);
+  z-index: 20;
+}
+
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 4px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  transition: color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-item:active { opacity: 0.7; }
+.nav-item.active { color: var(--accent); }
+.nav-item .nav-icon { font-size: 22px; line-height: 1; }
+.nav-item .nav-label { font-size: 9px; font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ===== HOME ===== */
+.home-hero {
+  padding: 28px 0 24px;
+}
+.home-hero h1 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1.1;
+  background: linear-gradient(135deg, var(--accent), var(--accent3));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+}
+.home-hero p { font-size: 11px; color: var(--muted2); line-height: 1.6; }
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.tool-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 18px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  -webkit-tap-highlight-color: transparent;
+}
+.tool-tile:active { transform: scale(0.97); border-color: var(--accent); }
+.tool-tile .t-icon { font-size: 26px; }
+.tool-tile .t-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px; line-height: 1.3; }
+.tool-tile .t-desc { font-size: 10px; color: var(--muted2); line-height: 1.5; }
+
+/* ===== SECTION TITLE ===== */
+.section-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+.section-sub { font-size: 11px; color: var(--muted2); line-height: 1.6; margin-bottom: 20px; }
+
+/* ===== CARD ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+  margin-bottom: 14px;
+}
+
+/* ===== DROP ZONE ===== */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  background: var(--bg);
+  transition: border-color 0.2s, background 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.drop-zone.drag-over { border-color: var(--accent); background: rgba(232,255,71,0.04); }
+.drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.drop-zone .dz-icon { font-size: 32px; margin-bottom: 10px; }
+.drop-zone .dz-text { font-size: 12px; color: var(--muted2); line-height: 1.6; }
+.drop-zone .dz-hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+/* ===== BUTTONS ===== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 12px 20px;
+  border-radius: 10px; border: none;
+  font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+  letter-spacing: 0.3px;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: 0.35; pointer-events: none; }
+.btn-primary { background: var(--accent); color: #000; width: 100%; margin-top: 14px; }
+.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn-danger { background: #ff4444; color: #fff; }
+.btn-sm { padding: 8px 14px; font-size: 11px; }
+
+.btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+/* ===== STATUS ===== */
+.status {
+  border-radius: 10px; padding: 12px 14px;
+  font-size: 11px; line-height: 1.6;
+  margin-top: 12px; display: none;
+}
+.status.show { display: block; }
+.status.info { background: rgba(78,205,196,0.1); border: 1px solid rgba(78,205,196,0.25); color: var(--accent3); }
+.status.success { background: rgba(232,255,71,0.08); border: 1px solid rgba(232,255,71,0.25); color: var(--accent); }
+.status.error { background: rgba(255,68,68,0.1); border: 1px solid rgba(255,68,68,0.25); color: #ff7070; }
+
+/* ===== PROGRESS ===== */
+.progress { height: 4px; background: var(--border); border-radius: 2px; margin-top: 12px; overflow: hidden; display: none; }
+.progress.show { display: block; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; width: 0%; }
+
+/* ===== PREVIEW BOX ===== */
+.preview-box {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px;
+  margin-top: 14px; max-height: 320px;
+  overflow-y: auto; display: none;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.preview-box.show { display: block; }
+.preview-box img { max-width: 100%; border-radius: 6px; margin-bottom: 8px; display: block; }
+
+/* ===== OCR OUTPUT ===== */
+.text-output {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px;
+  font-size: 12px; line-height: 1.8;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 280px; overflow-y: auto;
+  color: var(--text); margin-top: 14px; display: none;
+}
+.text-output.show { display: block; }
+
+/* ===== CAMERA ===== */
+#camera-video {
+  width: 100%; border-radius: 12px;
+  border: 2px solid var(--border);
+  background: #000; display: none;
+  max-height: 300px; object-fit: cover;
+}
+#camera-canvas { display: none; }
+.camera-captures { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.camera-captures img { height: 70px; width: 70px; object-fit: cover; border-radius: 8px; border: 2px solid var(--border); }
+
+/* ===== PDF EDITOR ===== */
+.edit-toolbar {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  align-items: center; margin-bottom: 12px;
+}
+.tool-btn {
+  padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--muted2); font-size: 11px;
+  font-family: 'Space Mono', monospace; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tool-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+.color-dot {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.color-dot.active { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.page-nav {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 10px; flex-wrap: wrap;
+}
+.page-nav span { font-size: 12px; color: var(--muted2); }
+
+#edit-canvas-wrap { margin-top: 14px; overflow: auto; border-radius: 10px; border: 1px solid var(--border); background: #111; }
+#edit-canvas { display: block; max-width: 100%; touch-action: none; cursor: crosshair; }
+
+/* ===== SETTINGS ===== */
+.settings-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 0; border-bottom: 1px solid var(--border);
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row label { font-size: 11px; color: var(--muted2); text-transform: uppercase; letter-spacing: 1px; flex-shrink: 0; }
+.settings-row input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); padding: 10px 12px; border-radius: 8px;
+  font-family: 'Space Mono', monospace; font-size: 12px; outline: none;
+}
+.settings-row input:focus { border-color: var(--accent); }
+.key-indicator { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.key-indicator.set { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+
+/* ===== SPINNER ===== */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(0,0,0,0.2);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block; vertical-align: middle;
+}
+
+/* ===== INSTALL BANNER ===== */
+#install-banner {
+  background: linear-gradient(135deg, #1a1f00, #0d1a0d);
+  border: 1px solid rgba(232,255,71,0.3);
+  border-radius: var(--r); padding: 14px 16px;
+  margin-bottom: 16px; display: none;
+  align-items: center; gap: 12px;
+}
+#install-banner.show { display: flex; }
+#install-banner p { flex: 1; font-size: 11px; color: var(--accent); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">DocFlow</div>
+    <div class="topbar-title" id="top-title">Studio</div>
+    <button class="settings-btn" onclick="switchPanel('settings')" title="Settings">⚙️</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content" id="content">
+
+    <!-- ===== HOME ===== -->
+    <div class="panel active" id="panel-home">
+      <div id="install-banner">
+        <p>📲 Install DocFlow on your home screen for the best experience!</p>
+        <button class="btn btn-sm btn-secondary" onclick="triggerInstall()">Install</button>
+      </div>
+      <div class="home-hero">
+        <h1>Your Doc<br/>Studio.</h1>
+        <p>Convert, edit & scan documents.<br/>All tools, one app.</p>
+      </div>
+      <div class="tool-grid">
+        <div class="tool-tile" onclick="switchPanel('img-pdf')">
+          <div class="t-icon">🖼️</div>
+          <div class="t-name">Image → PDF</div>
+          <div class="t-desc">Multiple images to one PDF</div>
+        </div>
+        <div class="tool-tile" onclick="switchPanel('pdf-img')">
+          <div class="t-icon">📄</div>
+          <div class="t-name">PDF → Image</div>
+          <div class="t-desc">Export pages as PNG files</div>
+        </div>
+        <div class="tool-tile" onclick="switchPanel('pdf-word')">
+          <div class="t-icon">📝</div>
+          <div class="t-name">PDF → Word</div>
+          <div class="t-desc">Extract text to .docx</div>
+        </div>
+        <div class="tool-tile" onclick="switchPanel('word-pdf')">
+          <div class="t-icon">📋</div>
+          <div class="t-name">Word → PDF</div>
+          <div class="t-desc">Convert .docx to PDF</div>
+        </div>
+        <div class="tool-tile" onclick="switchPanel('edit-pdf')">
+          <div class="t-icon">✏️</div>
+          <div class="t-name">Edit PDF</div>
+          <div class="t-desc">Draw, highlight & annotate</div>
+        </div>
+        <div class="tool-tile" onclick="switchPanel('camera')">
+          <div class="t-icon">📷</div>
+          <div class="t-name">Camera Scan</div>
+          <div class="t-desc">Capture doc → PDF</div>
+        </div>
+        <div class="tool-tile" onclick="switchPanel('ocr')" style="grid-column: span 2">
+          <div class="t-icon">🔤</div>
+          <div class="t-name">Image → Text (OCR)</div>
+          <div class="t-desc">AI-powered text extraction via Gemini</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== IMAGE → PDF ===== -->
+    <div class="panel" id="panel-img-pdf">
+      <div class="section-title">🖼️ Image → PDF</div>
+      <div class="section-sub">Multiple images select karo — sab ek PDF mein merge ho jayenge.</div>
+      <div class="card">
+        <div class="drop-zone" id="dz-img-pdf" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event,'img-pdf')">
+          <input type="file" accept="image/*" multiple onchange="onImgPdfFiles(this.files)"/>
+          <div class="dz-icon">🖼️</div>
+          <div class="dz-text">Tap to select images</div>
+          <div class="dz-hint">JPG • PNG • WEBP • Multiple OK</div>
+        </div>
+        <div class="status" id="st-img-pdf"></div>
+        <div class="progress" id="pr-img-pdf"><div class="progress-fill" id="pf-img-pdf"></div></div>
+        <div class="preview-box" id="pv-img-pdf"></div>
+        <button class="btn btn-primary" id="btn-img-pdf" onclick="doImgToPdf()" disabled>⬇ Convert & Download PDF</button>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" onclick="clearImgPdf()">🗑 Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PDF → IMAGE ===== -->
+    <div class="panel" id="panel-pdf-img">
+      <div class="section-title">📄 PDF → Image</div>
+      <div class="section-sub">PDF upload karo — har page ek PNG image banega.</div>
+      <div class="card">
+        <div class="drop-zone" id="dz-pdf-img" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event,'pdf-img')">
+          <input type="file" accept=".pdf" onchange="doPdfToImg(this.files[0])"/>
+          <div class="dz-icon">📄</div>
+          <div class="dz-text">Tap to select PDF</div>
+          <div class="dz-hint">All pages will be converted</div>
+        </div>
+        <div class="status" id="st-pdf-img"></div>
+        <div class="progress" id="pr-pdf-img"><div class="progress-fill" id="pf-pdf-img"></div></div>
+        <div class="preview-box show" id="pv-pdf-img" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- ===== PDF → WORD ===== -->
+    <div class="panel" id="panel-pdf-word">
+      <div class="section-title">📝 PDF → Word</div>
+      <div class="section-sub">PDF ka text extract hokar .docx file download hogi.</div>
+      <div class="card">
+        <div class="drop-zone" id="dz-pdf-word" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event,'pdf-word')">
+          <input type="file" accept=".pdf" onchange="onPdfWordLoad(this.files[0])"/>
+          <div class="dz-icon">📝</div>
+          <div class="dz-text">Tap to select PDF</div>
+        </div>
+        <div class="status" id="st-pdf-word"></div>
+        <button class="btn btn-primary" id="btn-pdf-word" onclick="doPdfToWord()" disabled>⬇ Download .docx</button>
+      </div>
+    </div>
+
+    <!-- ===== WORD → PDF ===== -->
+    <div class="panel" id="panel-word-pdf">
+      <div class="section-title">📋 Word → PDF</div>
+      <div class="section-sub">.docx file upload karo — print dialog se PDF save karo.</div>
+      <div class="card">
+        <div class="drop-zone" id="dz-word-pdf" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event,'word-pdf')">
+          <input type="file" accept=".docx" onchange="onWordPdfLoad(this.files[0])"/>
+          <div class="dz-icon">📋</div>
+          <div class="dz-text">Tap to select .docx</div>
+        </div>
+        <div class="status" id="st-word-pdf"></div>
+        <div class="preview-box" id="pv-word-pdf" style="font-family:Georgia,serif;font-size:13px;color:var(--text);line-height:1.7"></div>
+        <button class="btn btn-primary" id="btn-word-pdf" onclick="doWordToPdf()" disabled>🖨 Print / Save as PDF</button>
+      </div>
+    </div>
+
+    <!-- ===== EDIT PDF ===== -->
+    <div class="panel" id="panel-edit-pdf">
+      <div class="section-title">✏️ Edit PDF</div>
+      <div class="section-sub">PDF load karo, annotate karo, phir save karo.</div>
+      <div class="card">
+        <div class="drop-zone" id="dz-edit-pdf" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event,'edit-pdf')">
+          <input type="file" accept=".pdf" onchange="onEditPdfLoad(this.files[0])"/>
+          <div class="dz-icon">✏️</div>
+          <div class="dz-text">Tap to select PDF</div>
+        </div>
+        <div class="status" id="st-edit-pdf"></div>
+      </div>
+
+      <div class="card" id="edit-controls" style="display:none">
+        <!-- Tools -->
+        <div class="edit-toolbar">
+          <button class="tool-btn active" id="etool-draw" onclick="setETool('draw')">✏️ Draw</button>
+          <button class="tool-btn" id="etool-highlight" onclick="setETool('highlight')">🖊 Highlight</button>
+          <button class="tool-btn" id="etool-text" onclick="setETool('text')">T Text</button>
+          <button class="tool-btn" id="etool-erase" onclick="setETool('erase')">🧹 Erase</button>
+        </div>
+        <!-- Colors -->
+        <div class="edit-toolbar" style="gap:10px">
+          <span style="font-size:10px;color:var(--muted2)">Color:</span>
+          <div class="color-dot active" style="background:#ff4444" onclick="setEColor(this,'#ff4444')"></div>
+          <div class="color-dot" style="background:#e8ff47" onclick="setEColor(this,'#e8ff47')"></div>
+          <div class="color-dot" style="background:#4ade80" onclick="setEColor(this,'#4ade80')"></div>
+          <div class="color-dot" style="background:#60a5fa" onclick="setEColor(this,'#60a5fa')"></div>
+          <div class="color-dot" style="background:#f0f0f0" onclick="setEColor(this,'#f0f0f0')"></div>
+          <span style="font-size:10px;color:var(--muted2);margin-left:6px">Size:</span>
+          <input type="range" min="2" max="24" value="4" id="brush-size" style="width:70px;accent-color:var(--accent)" oninput="eBrush=+this.value"/>
+        </div>
+        <!-- Page nav -->
+        <div class="page-nav">
+          <button class="tool-btn" onclick="ePagePrev()">◀</button>
+          <span id="e-page-info">1 / 1</span>
+          <button class="tool-btn" onclick="ePageNext()">▶</button>
+          <button class="tool-btn" onclick="eClearPage()" style="margin-left:auto">Clear page</button>
+        </div>
+        <!-- Canvas -->
+        <div id="edit-canvas-wrap">
+          <canvas id="edit-canvas" width="600" height="800"></canvas>
+        </div>
+        <button class="btn btn-primary" onclick="doSaveAnnotated()">⬇ Download Annotated PDF</button>
+      </div>
+    </div>
+
+    <!-- ===== CAMERA ===== -->
+    <div class="panel" id="panel-camera">
+      <div class="section-title">📷 Camera Scan</div>
+      <div class="section-sub">Camera se document capture karo — directly PDF ban jaayega.</div>
+      <div class="card">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <canvas id="camera-canvas"></canvas>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn btn-primary" id="cam-start-btn" onclick="camStart()" style="margin-top:0">📷 Start Camera</button>
+          <button class="btn btn-secondary btn-sm" onclick="camCapture()">📸 Capture</button>
+          <button class="btn btn-secondary btn-sm" onclick="camStop()">⏹ Stop</button>
+        </div>
+        <div class="status" id="st-camera"></div>
+        <div class="camera-captures" id="cam-captures"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-cam-pdf" onclick="camToPdf()" disabled style="margin-top:0">⬇ Save as PDF</button>
+          <button class="btn btn-secondary btn-sm" onclick="camClear()">🗑 Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== OCR ===== -->
+    <div class="panel" id="panel-ocr">
+      <div class="section-title">🔤 Image → Text</div>
+      <div class="section-sub">Gemini AI se image ka text extract karo. Handwriting bhi!</div>
+      <div class="card" id="ocr-key-card">
+        <div class="settings-row" style="border:none;padding:0">
+          <div class="key-indicator" id="ocr-key-dot"></div>
+          <label>Gemini Key</label>
+          <input type="password" id="ocr-key-input" placeholder="AIza..." onchange="saveGeminiKey(this.value)"/>
+          <button class="btn btn-secondary btn-sm" onclick="saveGeminiKey(document.getElementById('ocr-key-input').value)">Save</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="drop-zone" id="dz-ocr" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event,'ocr')">
+          <input type="file" accept="image/*" onchange="onOcrFile(this.files[0])"/>
+          <div class="dz-icon">🔤</div>
+          <div class="dz-text">Tap to select image</div>
+          <div class="dz-hint">JPG • PNG • Handwriting OK</div>
+        </div>
+        <div class="status" id="st-ocr"></div>
+        <div class="preview-box" id="pv-ocr"></div>
+        <button class="btn btn-primary" id="btn-ocr" onclick="doOcr()" disabled>🔍 Extract Text with Gemini</button>
+        <div class="text-output" id="ocr-output"></div>
+        <div class="btn-row" id="ocr-actions" style="display:none">
+          <button class="btn btn-secondary btn-sm" onclick="ocrCopy()">📋 Copy</button>
+          <button class="btn btn-secondary btn-sm" onclick="ocrDownload()">⬇ .txt</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SETTINGS ===== -->
+    <div class="panel" id="panel-settings">
+      <div class="section-title">⚙️ Settings</div>
+      <div class="section-sub">App configuration aur preferences.</div>
+      <div class="card">
+        <div class="settings-row">
+          <div class="key-indicator" id="settings-key-dot"></div>
+          <label>Gemini API Key</label>
+          <input type="password" id="settings-key-input" placeholder="AIza..."/>
+          <button class="btn btn-secondary btn-sm" onclick="saveGeminiKey(document.getElementById('settings-key-input').value)">Save</button>
+        </div>
+        <div class="settings-row" style="border:none;padding-bottom:0">
+          <label style="flex:1;color:var(--muted2);font-size:10px">Key is stored locally on your device only.</label>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-size:11px;color:var(--muted2);line-height:1.7">
+          <strong style="color:var(--text);font-size:12px">DocFlow Studio</strong><br/>
+          Version 1.0.0 · All processing happens on-device<br/>
+          No files are uploaded to any server (except OCR via Gemini API).<br/><br/>
+          <strong style="color:var(--text)">Features:</strong><br/>
+          Image→PDF • PDF→Image • PDF→Word<br/>
+          Word→PDF • PDF Editor • Camera Scan • OCR
+        </div>
+      </div>
+      <div id="install-btn-wrap" style="display:none">
+        <button class="btn btn-primary" onclick="triggerInstall()">📲 Install App on Home Screen</button>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottomnav">
+    <button class="nav-item active" data-panel="home" onclick="switchPanel('home')">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">Home</span>
+    </button>
+    <button class="nav-item" data-panel="img-pdf" onclick="switchPanel('img-pdf')">
+      <span class="nav-icon">🖼️</span>
+      <span class="nav-label">Img→PDF</span>
+    </button>
+    <button class="nav-item" data-panel="camera" onclick="switchPanel('camera')">
+      <span class="nav-icon">📷</span>
+      <span class="nav-label">Scan</span>
+    </button>
+    <button class="nav-item" data-panel="ocr" onclick="switchPanel('ocr')">
+      <span class="nav-icon">🔤</span>
+      <span class="nav-label">OCR</span>
+    </button>
+    <button class="nav-item" data-panel="settings" onclick="switchPanel('settings')">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Settings</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<script>
+// =============================================
+// INIT
+// =============================================
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let gKey = localStorage.getItem('df_gemini') || '';
+let deferredInstall = null;
+
+// Load key into inputs
+function loadKeyInputs() {
+  [document.getElementById('ocr-key-input'), document.getElementById('settings-key-input')].forEach(el => {
+    if (el && gKey) el.value = gKey;
+  });
+  ['ocr-key-dot','settings-key-dot'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = 'key-indicator' + (gKey ? ' set' : '');
+  });
+}
+function saveGeminiKey(val) {
+  val = (val || '').trim();
+  if (!val) return;
+  gKey = val;
+  localStorage.setItem('df_gemini', val);
+  loadKeyInputs();
+  showSt('ocr', 'success', '✅ Gemini key saved!');
+}
+loadKeyInputs();
+
+// PWA Install
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredInstall = e;
+  document.getElementById('install-banner').classList.add('show');
+  const wrap = document.getElementById('install-btn-wrap');
+  if (wrap) wrap.style.display = 'block';
+});
+async function triggerInstall() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  const r = await deferredInstall.userChoice;
+  if (r.outcome === 'accepted') document.getElementById('install-banner').classList.remove('show');
+  deferredInstall = null;
+}
+
+// Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// =============================================
+// NAV
+// =============================================
+const panelTitles = {
+  'home': 'Studio', 'img-pdf': 'Image → PDF', 'pdf-img': 'PDF → Image',
+  'pdf-word': 'PDF → Word', 'word-pdf': 'Word → PDF', 'edit-pdf': 'Edit PDF',
+  'camera': 'Camera Scan', 'ocr': 'Image → Text', 'settings': 'Settings'
+};
+
+function switchPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  const panel = document.getElementById('panel-' + id);
+  if (panel) panel.classList.add('active');
+  const navBtn = document.querySelector(`[data-panel="${id}"]`);
+  if (navBtn) navBtn.classList.add('active');
+  document.getElementById('top-title').textContent = panelTitles[id] || id;
+  document.getElementById('content').scrollTop = 0;
+}
+
+// =============================================
+// HELPERS
+// =============================================
+function showSt(id, type, msg) {
+  const el = document.getElementById('st-' + id);
+  if (!el) return;
+  el.className = `status show ${type}`;
+  el.innerHTML = msg;
+}
+function setPr(id, pct) {
+  const bar = document.getElementById('pr-' + id);
+  const fill = document.getElementById('pf-' + id);
+  if (bar) bar.classList.add('show');
+  if (fill) fill.style.width = pct + '%';
+}
+function hidePr(id) {
+  const bar = document.getElementById('pr-' + id);
+  if (bar) bar.classList.remove('show');
+}
+function dlBytes(bytes, name, mime) {
+  const blob = new Blob([bytes], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function dzOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function dzLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+function dzDrop(e, tool) {
+  e.preventDefault(); e.currentTarget.classList.remove('drag-over');
+  const f = e.dataTransfer.files;
+  if (!f.length) return;
+  if (tool === 'img-pdf') onImgPdfFiles(f);
+  else if (tool === 'pdf-img') doPdfToImg(f[0]);
+  else if (tool === 'pdf-word') onPdfWordLoad(f[0]);
+  else if (tool === 'word-pdf') onWordPdfLoad(f[0]);
+  else if (tool === 'edit-pdf') onEditPdfLoad(f[0]);
+  else if (tool === 'ocr') onOcrFile(f[0]);
+}
+
+// =============================================
+// IMAGE → PDF
+// =============================================
+let imgPdfFiles = [];
+
+function onImgPdfFiles(files) {
+  imgPdfFiles = Array.from(files);
+  const pv = document.getElementById('pv-img-pdf');
+  pv.innerHTML = ''; pv.style.display = 'block';
+  imgPdfFiles.forEach(f => {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(f);
+    pv.appendChild(img);
+  });
+  showSt('img-pdf', 'info', `✅ ${imgPdfFiles.length} image(s) loaded. Ready to convert!`);
+  document.getElementById('btn-img-pdf').disabled = false;
+}
+
+async function doImgToPdf() {
+  if (!imgPdfFiles.length) return;
+  showSt('img-pdf', 'info', '⏳ Converting images to PDF...');
+  setPr('img-pdf', 5);
+  try {
+    const pdfDoc = await PDFLib.PDFDocument.create();
+    for (let i = 0; i < imgPdfFiles.length; i++) {
+      const f = imgPdfFiles[i];
+      const ab = await f.arrayBuffer();
+      let img;
+      try {
+        img = f.type === 'image/png' ? await pdfDoc.embedPng(ab) : await pdfDoc.embedJpg(ab);
+      } catch {
+        // Try converting to JPEG via canvas
+        const bmp = await createImageBitmap(f);
+        const cv = document.createElement('canvas');
+        cv.width = bmp.width; cv.height = bmp.height;
+        cv.getContext('2d').drawImage(bmp, 0, 0);
+        const jpgAb = await fetch(cv.toDataURL('image/jpeg', 0.92)).then(r => r.arrayBuffer());
+        img = await pdfDoc.embedJpg(jpgAb);
+      }
+      const pg = pdfDoc.addPage([img.width, img.height]);
+      pg.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+      setPr('img-pdf', 5 + ((i + 1) / imgPdfFiles.length) * 90);
+    }
+    const bytes = await pdfDoc.save();
+    dlBytes(bytes, 'docflow_images.pdf', 'application/pdf');
+    setPr('img-pdf', 100);
+    showSt('img-pdf', 'success', '✅ PDF downloaded!');
+    setTimeout(() => hidePr('img-pdf'), 1500);
+  } catch (e) {
+    showSt('img-pdf', 'error', '❌ ' + e.message);
+  }
+}
+
+function clearImgPdf() {
+  imgPdfFiles = [];
+  document.getElementById('pv-img-pdf').style.display = 'none';
+  document.getElementById('pv-img-pdf').innerHTML = '';
+  document.getElementById('btn-img-pdf').disabled = true;
+  showSt('img-pdf', 'info', 'Cleared.');
+}
+
+// =============================================
+// PDF → IMAGE
+// =============================================
+async function doPdfToImg(file) {
+  if (!file) return;
+  showSt('pdf-img', 'info', '⏳ Loading PDF...');
+  setPr('pdf-img', 5);
+  try {
+    const ab = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+    const n = pdf.numPages;
+    const pv = document.getElementById('pv-pdf-img');
+    pv.innerHTML = ''; pv.style.display = 'block';
+    showSt('pdf-img', 'info', `📄 ${n} pages found. Rendering...`);
+    for (let i = 1; i <= n; i++) {
+      const page = await pdf.getPage(i);
+      const vp = page.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height;
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const url = cv.toDataURL('image/png');
+      const wrap = document.createElement('div');
+      wrap.style = 'margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+      const img = document.createElement('img');
+      img.src = url; img.style = 'max-height:120px;border-radius:6px;border:1px solid var(--border)';
+      const a = document.createElement('a');
+      a.href = url; a.download = `page_${i}.png`;
+      a.className = 'btn btn-secondary btn-sm'; a.innerHTML = `⬇ Page ${i}`;
+      wrap.append(img, a); pv.appendChild(wrap);
+      setPr('pdf-img', 5 + (i / n) * 90);
+    }
+    showSt('pdf-img', 'success', `✅ All ${n} pages ready!`);
+    hidePr('pdf-img');
+  } catch (e) {
+    showSt('pdf-img', 'error', '❌ ' + e.message);
+  }
+}
+
+// =============================================
+// PDF → WORD
+// =============================================
+let pdfWordBytes = null;
+
+async function onPdfWordLoad(file) {
+  if (!file) return;
+  pdfWordBytes = await file.arrayBuffer();
+  showSt('pdf-word', 'info', `📄 "${file.name}" loaded. Tap convert!`);
+  document.getElementById('btn-pdf-word').disabled = false;
+}
+
+async function doPdfToWord() {
+  if (!pdfWordBytes) return;
+  showSt('pdf-word', 'info', '⏳ Extracting text...');
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: pdfWordBytes.slice(0) }).promise;
+    const n = pdf.numPages;
+    let text = '';
+    for (let i = 1; i <= n; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      text += `--- Page ${i} ---\n${tc.items.map(it => it.str).join(' ')}\n\n`;
+    }
+    dlBytes(buildDocx(text), 'docflow_extracted.docx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    showSt('pdf-word', 'success', `✅ Word document downloaded! ${n} pages extracted.`);
+  } catch (e) {
+    showSt('pdf-word', 'error', '❌ ' + e.message);
+  }
+}
+
+// =============================================
+// WORD → PDF
+// =============================================
+let wordHtml = '';
+
+async function onWordPdfLoad(file) {
+  if (!file) return;
+  showSt('word-pdf', 'info', '⏳ Reading .docx...');
+  try {
+    const ab = await file.arrayBuffer();
+    const result = await mammoth.convertToHtml({ arrayBuffer: ab });
+    wordHtml = result.value;
+    const pv = document.getElementById('pv-word-pdf');
+    pv.innerHTML = wordHtml; pv.style.display = 'block';
+    showSt('word-pdf', 'success', '✅ Loaded! Tap Print to save as PDF.');
+    document.getElementById('btn-word-pdf').disabled = false;
+  } catch (e) {
+    showSt('word-pdf', 'error', '❌ ' + e.message);
+  }
+}
+
+function doWordToPdf() {
+  if (!wordHtml) return;
+  const w = window.open('', '_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>DocFlow Export</title>
+    <style>body{font-family:Georgia,serif;max-width:800px;margin:40px auto;line-height:1.7;font-size:14px}
+    @media print{body{margin:0;max-width:none}}</style>
+    </head><body>${wordHtml}</body></html>`);
+  w.document.close();
+  setTimeout(() => w.print(), 800);
+}
+
+// =============================================
+// EDIT PDF
+// =============================================
+let ePages = [], eCurrentPage = 0, eAnnotations = {};
+let eTool = 'draw', eColor = '#ff4444', eBrush = 4;
+let eDrawing = false, eLast = { x: 0, y: 0 };
+let eCanvas, eCtx, ePdfBytes;
+
+async function onEditPdfLoad(file) {
+  showSt('edit-pdf', 'info', '⏳ Loading PDF...');
+  ePdfBytes = await file.arrayBuffer();
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: ePdfBytes.slice(0) }).promise;
+    const n = pdf.numPages;
+    ePages = []; eCurrentPage = 0; eAnnotations = {};
+    for (let i = 1; i <= n; i++) {
+      const page = await pdf.getPage(i);
+      const vp = page.getViewport({ scale: 1.8 });
+      const cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height;
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      ePages.push(cv);
+    }
+    document.getElementById('edit-controls').style.display = 'block';
+    eCanvas = document.getElementById('edit-canvas');
+    eCtx = eCanvas.getContext('2d');
+    eSetupEvents();
+    eRenderPage();
+    showSt('edit-pdf', 'success', `✅ ${n} pages loaded. Start annotating!`);
+  } catch (e) {
+    showSt('edit-pdf', 'error', '❌ ' + e.message);
+  }
+}
+
+function eSetupEvents() {
+  eCanvas.onmousedown = e => eStart(e.offsetX, e.offsetY);
+  eCanvas.onmousemove = e => { if (eDrawing) eMove(e.offsetX, e.offsetY); };
+  eCanvas.onmouseup = () => { eDrawing = false; };
+
+  eCanvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const r = eCanvas.getBoundingClientRect();
+    const t = e.touches[0];
+    const scale = eCanvas.width / r.width;
+    eStart((t.clientX - r.left) * scale, (t.clientY - r.top) * scale);
+  }, { passive: false });
+
+  eCanvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (!eDrawing) return;
+    const r = eCanvas.getBoundingClientRect();
+    const t = e.touches[0];
+    const scale = eCanvas.width / r.width;
+    eMove((t.clientX - r.left) * scale, (t.clientY - r.top) * scale);
+  }, { passive: false });
+
+  eCanvas.addEventListener('touchend', e => { e.preventDefault(); eDrawing = false; }, { passive: false });
+}
+
+function eStart(x, y) {
+  if (eTool === 'text') {
+    const txt = prompt('Enter text:');
+    if (txt) {
+      eCtx.font = `${eBrush * 4 + 12}px Arial`;
+      eCtx.fillStyle = eColor;
+      eCtx.fillText(txt, x, y);
+      eAnn({ type: 'text', x, y, txt, color: eColor, size: eBrush });
+    }
+    return;
+  }
+  eDrawing = true; eLast = { x, y };
+}
+
+function eMove(x, y) {
+  if (eTool === 'draw') {
+    eCtx.beginPath(); eCtx.moveTo(eLast.x, eLast.y); eCtx.lineTo(x, y);
+    eCtx.strokeStyle = eColor; eCtx.lineWidth = eBrush; eCtx.lineCap = 'round'; eCtx.stroke();
+    eAnn({ type: 'line', x1: eLast.x, y1: eLast.y, x2: x, y2: y, color: eColor, size: eBrush });
+  } else if (eTool === 'highlight') {
+    eCtx.beginPath(); eCtx.moveTo(eLast.x, eLast.y); eCtx.lineTo(x, y);
+    eCtx.strokeStyle = eColor + '66'; eCtx.lineWidth = eBrush * 6; eCtx.lineCap = 'round'; eCtx.stroke();
+    eAnn({ type: 'hl', x1: eLast.x, y1: eLast.y, x2: x, y2: y, color: eColor, size: eBrush });
+  } else if (eTool === 'erase') {
+    const s = eBrush * 5;
+    eCtx.clearRect(x - s / 2, y - s / 2, s, s);
+  }
+  eLast = { x, y };
+}
+
+function eAnn(a) {
+  if (!eAnnotations[eCurrentPage]) eAnnotations[eCurrentPage] = [];
+  eAnnotations[eCurrentPage].push(a);
+}
+
+function eRenderPage() {
+  if (!ePages.length) return;
+  const pg = ePages[eCurrentPage];
+  eCanvas.width = pg.width; eCanvas.height = pg.height;
+  eCanvas.style.width = '100%';
+  eCtx.drawImage(pg, 0, 0);
+  (eAnnotations[eCurrentPage] || []).forEach(eReplay);
+  document.getElementById('e-page-info').textContent = `${eCurrentPage + 1} / ${ePages.length}`;
+}
+
+function eReplay(a) {
+  if (a.type === 'line') {
+    eCtx.beginPath(); eCtx.moveTo(a.x1, a.y1); eCtx.lineTo(a.x2, a.y2);
+    eCtx.strokeStyle = a.color; eCtx.lineWidth = a.size; eCtx.lineCap = 'round'; eCtx.stroke();
+  } else if (a.type === 'hl') {
+    eCtx.beginPath(); eCtx.moveTo(a.x1, a.y1); eCtx.lineTo(a.x2, a.y2);
+    eCtx.strokeStyle = a.color + '66'; eCtx.lineWidth = a.size * 6; eCtx.lineCap = 'round'; eCtx.stroke();
+  } else if (a.type === 'text') {
+    eCtx.font = `${a.size * 4 + 12}px Arial`;
+    eCtx.fillStyle = a.color; eCtx.fillText(a.txt, a.x, a.y);
+  }
+}
+
+function setETool(t) {
+  eTool = t;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('etool-' + t)?.classList.add('active');
+  eCanvas.style.cursor = t === 'erase' ? 'cell' : t === 'text' ? 'text' : 'crosshair';
+}
+
+function setEColor(el, c) {
+  eColor = c;
+  document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function ePagePrev() { if (eCurrentPage > 0) { eCurrentPage--; eRenderPage(); } }
+function ePageNext() { if (eCurrentPage < ePages.length - 1) { eCurrentPage++; eRenderPage(); } }
+function eClearPage() { eAnnotations[eCurrentPage] = []; eRenderPage(); }
+
+async function doSaveAnnotated() {
+  showSt('edit-pdf', 'info', '⏳ Saving annotated PDF...');
+  try {
+    const pdfDoc = await PDFLib.PDFDocument.load(ePdfBytes);
+    const pages = pdfDoc.getPages();
+    for (let i = 0; i < ePages.length; i++) {
+      const tmp = document.createElement('canvas');
+      tmp.width = ePages[i].width; tmp.height = ePages[i].height;
+      const tc = tmp.getContext('2d');
+      tc.drawImage(ePages[i], 0, 0);
+      (eAnnotations[i] || []).forEach(a => {
+        if (a.type === 'line') {
+          tc.beginPath(); tc.moveTo(a.x1, a.y1); tc.lineTo(a.x2, a.y2);
+          tc.strokeStyle = a.color; tc.lineWidth = a.size; tc.lineCap = 'round'; tc.stroke();
+        } else if (a.type === 'hl') {
+          tc.beginPath(); tc.moveTo(a.x1, a.y1); tc.lineTo(a.x2, a.y2);
+          tc.strokeStyle = a.color + '66'; tc.lineWidth = a.size * 6; tc.lineCap = 'round'; tc.stroke();
+        } else if (a.type === 'text') {
+          tc.font = `${a.size * 4 + 12}px Arial`; tc.fillStyle = a.color; tc.fillText(a.txt, a.x, a.y);
+        }
+      });
+      const png = await fetch(tmp.toDataURL('image/png')).then(r => r.arrayBuffer());
+      const emb = await pdfDoc.embedPng(png);
+      const pg = pages[i];
+      const { width, height } = pg.getSize();
+      pg.drawImage(emb, { x: 0, y: 0, width, height });
+    }
+    dlBytes(await pdfDoc.save(), 'docflow_annotated.pdf', 'application/pdf');
+    showSt('edit-pdf', 'success', '✅ Annotated PDF downloaded!');
+  } catch (e) {
+    showSt('edit-pdf', 'error', '❌ ' + e.message);
+  }
+}
+
+// =============================================
+// CAMERA
+// =============================================
+let camStream = null, camCaptures = [];
+
+async function camStart() {
+  showSt('camera', 'info', '⏳ Starting camera...');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    const vid = document.getElementById('camera-video');
+    vid.srcObject = camStream; vid.style.display = 'block';
+    document.getElementById('cam-start-btn').textContent = '🟢 Camera Active';
+    showSt('camera', 'success', '✅ Camera on! Tap Capture to take photos.');
+  } catch (e) {
+    showSt('camera', 'error', '❌ Camera denied: ' + e.message);
+  }
+}
+
+function camCapture() {
+  const vid = document.getElementById('camera-video');
+  if (!vid.srcObject) { showSt('camera', 'error', '❌ Start camera first!'); return; }
+  const cv = document.getElementById('camera-canvas');
+  cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+  cv.getContext('2d').drawImage(vid, 0, 0);
+  const url = cv.toDataURL('image/jpeg', 0.9);
+  camCaptures.push(url);
+  const wrap = document.getElementById('cam-captures');
+  const img = document.createElement('img');
+  img.src = url; wrap.appendChild(img);
+  document.getElementById('btn-cam-pdf').disabled = false;
+  showSt('camera', 'success', `📸 Captured! Total: ${camCaptures.length}`);
+}
+
+function camStop() {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  document.getElementById('camera-video').style.display = 'none';
+  document.getElementById('cam-start-btn').textContent = '📷 Start Camera';
+  showSt('camera', 'info', 'Camera stopped.');
+}
+
+function camClear() {
+  camCaptures = [];
+  document.getElementById('cam-captures').innerHTML = '';
+  document.getElementById('btn-cam-pdf').disabled = true;
+  showSt('camera', 'info', 'Cleared.');
+}
+
+async function camToPdf() {
+  if (!camCaptures.length) return;
+  showSt('camera', 'info', '⏳ Creating PDF...');
+  try {
+    const pdfDoc = await PDFLib.PDFDocument.create();
+    for (const url of camCaptures) {
+      const ab = await fetch(url).then(r => r.arrayBuffer());
+      const img = await pdfDoc.embedJpg(ab);
+      const pg = pdfDoc.addPage([img.width, img.height]);
+      pg.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+    }
+    dlBytes(await pdfDoc.save(), 'docflow_scan.pdf', 'application/pdf');
+    showSt('camera', 'success', `✅ PDF with ${camCaptures.length} page(s) downloaded!`);
+  } catch (e) {
+    showSt('camera', 'error', '❌ ' + e.message);
+  }
+}
+
+// =============================================
+// OCR via GEMINI
+// =============================================
+let ocrFile = null, ocrB64 = null;
+
+function onOcrFile(file) {
+  if (!file) return;
+  ocrFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    ocrB64 = e.target.result.split(',')[1];
+    const pv = document.getElementById('pv-ocr');
+    pv.style.display = 'block';
+    pv.innerHTML = `<img src="${e.target.result}" style="max-height:180px"/>`;
+    document.getElementById('btn-ocr').disabled = false;
+    showSt('ocr', 'info', `✅ Image loaded: ${file.name}`);
+  };
+  reader.readAsDataURL(file);
+}
+
+async function doOcr() {
+  if (!ocrB64) return;
+  if (!gKey) { showSt('ocr', 'error', '❌ Gemini API key nahi hai! Settings mein daalo.'); return; }
+  showSt('ocr', 'info', '<span class="spinner"></span> Gemini AI image padh raha hai...');
+  document.getElementById('btn-ocr').disabled = true;
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${gKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: 'Extract ALL text from this image exactly as it appears. Preserve line breaks, structure, and formatting. If there is handwriting, transcribe it faithfully. Output only the raw extracted text, nothing else.' },
+              { inline_data: { mime_type: ocrFile.type || 'image/jpeg', data: ocrB64 } }
+            ]
+          }]
+        })
+      }
+    );
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No text found.';
+    const out = document.getElementById('ocr-output');
+    out.textContent = text; out.classList.add('show');
+    document.getElementById('ocr-actions').style.display = 'flex';
+    showSt('ocr', 'success', '✅ Text extracted!');
+  } catch (e) {
+    showSt('ocr', 'error', '❌ Gemini error: ' + e.message);
+  }
+  document.getElementById('btn-ocr').disabled = false;
+}
+
+function ocrCopy() {
+  navigator.clipboard.writeText(document.getElementById('ocr-output').textContent)
+    .then(() => showSt('ocr', 'success', '✅ Copied to clipboard!'));
+}
+
+function ocrDownload() {
+  const text = document.getElementById('ocr-output').textContent;
+  dlBytes(new TextEncoder().encode(text), 'docflow_ocr.txt', 'text/plain');
+}
+
+// =============================================
+// DOCX BUILDER (minimal valid ZIP)
+// =============================================
+function buildDocx(text) {
+  const esc = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const paras = esc.split('\n').map(l =>
+    `<w:p><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">${l}</w:t></w:r></w:p>`
+  ).join('');
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body>${paras}<w:sectPr/></w:body></w:document>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+  const wRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+  return makeZip({ '[Content_Types].xml': ct, '_rels/.rels': rels, 'word/document.xml': doc, 'word/_rels/document.xml.rels': wRels });
+}
+
+function makeZip(files) {
+  const enc = new TextEncoder();
+  const parts = [], cd = [];
+  let off = 0;
+  function u16(n) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0,n,true); return b; }
+  function u32(n) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0,n,true); return b; }
+  function crc32(buf) {
+    let c = 0xFFFFFFFF;
+    const t = crc32.t || (crc32.t = (() => {
+      const a = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) { let v = i; for (let j = 0; j < 8; j++) v = v & 1 ? (0xEDB88320 ^ (v>>>1)) : v>>>1; a[i] = v; }
+      return a;
+    })());
+    for (const b of buf) c = t[(c ^ b) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function cat(arrs) { const t = arrs.reduce((s,a)=>s+a.length,0), o = new Uint8Array(t); let p=0; for(const a of arrs){o.set(a,p);p+=a.length;} return o; }
+
+  for (const [name, content] of Object.entries(files)) {
+    const nb = enc.encode(name), db = enc.encode(content), crc = crc32(db);
+    const lh = cat([new Uint8Array([0x50,0x4B,0x03,0x04]),u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(db.length),u32(db.length),u16(nb.length),u16(0),nb]);
+    cd.push({ nb, crc, size: db.length, off });
+    parts.push(lh, db);
+    off += lh.length + db.length;
+  }
+  const cdStart = off;
+  const cdParts = cd.map(({nb,crc,size,off:o})=>cat([new Uint8Array([0x50,0x4B,0x01,0x02]),u16(20),u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(size),u32(size),u16(nb.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(o),nb]));
+  const cdBytes = cdParts.reduce((a,b)=>cat([a,b]),new Uint8Array(0));
+  const eocd = cat([new Uint8Array([0x50,0x4B,0x05,0x06]),u16(0),u16(0),u16(cd.length),u16(cd.length),u32(cdBytes.length),u32(cdStart),u16(0)]);
+  return cat([...parts, cdBytes, eocd]);
+}
+</script>
+</body>
+</html>
